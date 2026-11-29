@@ -227,6 +227,11 @@
   .bk-ren { border: 0; background: none; color: var(--ink3); padding: 2px; margin: -2px 0; cursor: pointer; display: inline-flex; border-radius: 6px; }
   .bk-ren:hover { color: var(--ink); background: var(--line); }
   .bk-ren svg { width: 15px; height: 15px; }
+  .mcpnew { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+  .mcpurl { display: flex; align-items: center; gap: 10px; }
+  .mcpurl code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); user-select: all; }
+  .mcpcmd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+  @media (max-width: 760px) { .mcpurl { flex-direction: column; align-items: stretch; } }
   .rc-row[data-on="1"] { background: var(--accent-soft); margin: 0 -10px; padding-left: 10px !important; padding-right: 10px !important; border-radius: 10px; }
   @media (max-width: 760px) {
     .rt-row, .rt-row[data-cols="4"] { gap: 8px; }
@@ -2338,6 +2343,43 @@
               </sc-if>
               <sc-if value="{{ pkHasMsg }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:var(--ink2)">{{ pkMsg }}</div></sc-if>
             </div>
+            <!-- MCP: ИИ-ассистенты читают данные по личному ключу (backend/mcp.go) -->
+            <div class="card" style="grid-column:1 / -1;padding:20px 22px;display:flex;flex-direction:column;gap:14px">
+              <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                <div style="flex:1;min-width:220px">
+                  <div class="big" style="font-size:17px">ИИ-ассистенты (MCP)</div>
+                  <div style="font-size:13px;color:var(--ink3)">Подключите Penny к Claude, ChatGPT, Cursor или другому ассистенту с поддержкой MCP и спрашивайте о деньгах прямо в чате: «на что ушло больше всего в ноябре?», «сколько я потратил на такси за год?», «как дела с бюджетами?». Ассистент видит счета, операции, отчёты, бюджеты, крипту и курсы — только чтение, менять он ничего не может.</div>
+                </div>
+                <sc-if value="{{ mcpCanAdd }}" hint-placeholder-val="{{ true }}"><button class="btn btn-p" onClick="{{ mcpAdd }}">Создать ключ</button></sc-if>
+              </div>
+              <sc-if value="{{ mcpOff }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:var(--ink2)">{{ mcpOffText }}</div></sc-if>
+              <sc-if value="{{ mcpHasNew }}" hint-placeholder-val="{{ false }}">
+                <div class="mcpnew">
+                  <div style="font-size:14px;font-weight:500">Адрес для подключения — скопируйте сейчас, второй раз он не покажется</div>
+                  <div class="mcpurl"><code>{{ mcpUrl }}</code><button class="btn btn-s" style="flex:none" onClick="{{ mcpCopy }}">{{ mcpCopyLabel }}</button></div>
+                  <div style="font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:6px">
+                    <div><b>Claude</b> (claude.ai и приложение): Настройки → Коннекторы → «Добавить свой коннектор», название — Penny, адрес — этот.</div>
+                    <div><b>Claude Code</b>: <code class="mcpcmd">{{ mcpCmd }}</code></div>
+                    <div><b>Другие клиенты</b>: тип Streamable HTTP, адрес {{ mcpBase }}, заголовок <code class="mcpcmd">Authorization: Bearer &lt;ключ&gt;</code> — ключ это часть адреса после последней «/».</div>
+                    <div style="color:var(--ink3)">Кто знает этот адрес, видит ваши финансы. Если он мог попасть к чужим — удалите ключ ниже и создайте новый.</div>
+                  </div>
+                  <div><button class="btn btn-t" onClick="{{ mcpHideNew }}">Готово, скопировал</button></div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ mcpHas }}" hint-placeholder-val="{{ false }}">
+                <div style="border-top:1px solid var(--line)">
+                  <sc-for list="{{ mcpRows }}" as="k" hint-placeholder-count="1">
+                    <div class="bk-row" style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
+                      <div style="flex:1;min-width:0">
+                        <div style="font-size:14px;font-weight:500;overflow-wrap:anywhere">{{ k.name }}</div>
+                        <div style="font-size:12px;color:var(--ink3)">{{ k.info }}</div>
+                      </div>
+                      <button class="btn btn-t" style="color:var(--neg);flex:none" onClick="{{ k.remove }}">Удалить</button>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
             <!-- Telegram: сводка и бекап по понедельникам, отправка сейчас -->
             <div class="card" style="grid-column:1 / -1;padding:20px 22px;display:flex;flex-direction:column;gap:14px">
               <div>
@@ -3825,7 +3867,7 @@ class Component extends DCLogic {
     crAssetId: null, crAssetPort: null, crAssetCoin: "BTC", crAssetAmount: "", crAssetInvested: "",
     online: false, busy: false, demo: false, donutHover: null, dp: null, hideTotal: initialHideTotal,
     user: null, needLogin: false, googleEnabled: false, passkeyEnabled: false, authConfigured: false, authError: "",
-    passkeys: [], pkMsg: ""
+    passkeys: [], pkMsg: "", apiTokens: [], mcpToken: "", mcpCopied: false
   };
 
   componentDidMount() {
@@ -4890,7 +4932,7 @@ class Component extends DCLogic {
       const kind = s.type === "income" ? "income" : "expense";
       const cat = cats.some(c => c.name === s.cat && c.kind === kind) ? s.cat : this.firstLeaf(kind, cats);
       return Object.assign({ user: data.user || null, accounts, cats, txs: data.txs || [],
-        crypto: data.crypto || [], rates, history: data.history || {}, backups: data.backups || [], passkeys: data.passkeys || [], recurring: data.recurring || [],
+        crypto: data.crypto || [], rates, history: data.history || {}, backups: data.backups || [], passkeys: data.passkeys || [], apiTokens: data.apiTokens || [], recurring: data.recurring || [],
         budgets: data.budgets || [], coins: data.coins || [], telegram: data.telegram || {}, widgets: data.widgets || null, budgetAlert: data.budgetAlert || { on: true, pct: 90 }, pushKey: data.pushKey || "", pushDevices: data.pushDevices || 0,
         currentBackup: data.currentBackup || null, acc, accTo, cat }, extra);
     });
@@ -5215,6 +5257,41 @@ class Component extends DCLogic {
               : err.name === "InvalidStateError" ? "Passkey с этого устройства уже добавлен." : err.message }));
       },
       pkHasMsg: !!st.pkMsg, pkMsg: st.pkMsg || ""
+    };
+  }
+
+  // MCP: личные ключи для ИИ-ассистентов. Ключ приходит один раз (newToken) — адрес с ним
+  // показываем, пока не нажмут «Готово»; на сервере остаётся только хеш.
+  mcpVals() {
+    const st = this.state, list = st.apiTokens || [];
+    const when = iso => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*г\.$/, "");
+    const base = API + "mcp", url = st.mcpToken ? base + "/" + st.mcpToken : "";
+    return {
+      mcpOff: !st.online, mcpOffText: "Ассистенты подключаются после входа в аккаунт: в демо-режиме данных на сервере нет.",
+      mcpCanAdd: !!st.online,
+      mcpHas: list.length > 0,
+      mcpRows: list.map(k => ({
+        key: String(k.id), name: k.name,
+        info: "создан " + when(k.createdAt) + (k.lastUsedAt ? " · последнее обращение " + when(k.lastUsedAt) : " · ещё не использовался"),
+        remove: () => {
+          if (!window.confirm("Удалить ключ «" + k.name + "»? Ассистент, подключённый с ним, потеряет доступ.")) return;
+          this.api("DELETE", "tokens/" + k.id).catch(() => {});
+        }
+      })),
+      mcpAdd: () => {
+        const name = window.prompt("Для какого ассистента ключ? Название видно только вам.", "Claude");
+        if (name == null) return;
+        this.api("POST", "tokens", { name }).then(d => this.setState({ mcpToken: d.newToken || "", mcpCopied: false }), () => {});
+      },
+      mcpHasNew: !!url, mcpUrl: url, mcpBase: base,
+      mcpCmd: "claude mcp add --transport http penny " + url,
+      mcpCopyLabel: st.mcpCopied ? "Скопировано" : "Копировать",
+      mcpCopy: () => {
+        const done = () => this.setState({ mcpCopied: true });
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => window.prompt("Скопируйте адрес", url));
+        else window.prompt("Скопируйте адрес", url);
+      },
+      mcpHideNew: () => this.setState({ mcpToken: "", mcpCopied: false })
     };
   }
 
@@ -7876,6 +7953,7 @@ class Component extends DCLogic {
       ...(st.screen === "settings" ? this.recurringVals() : {}),
       ...(st.screen === "settings" ? this.tgVals() : {}),
       ...(st.screen === "settings" ? this.pkVals() : {}),
+      ...(st.screen === "settings" ? this.mcpVals() : {}),
       ...this.datePickerVals(),
       dataText: st.dataText, onDataText: e => this.set("dataText", e.target.value),
       onPickFile: e => {

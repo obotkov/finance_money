@@ -135,9 +135,11 @@ type State struct {
 	// виджеты на Сводке (widgets.go); null — не настраивались
 	Widgets []Widget `json:"widgets"`
 	// passkeys для входа (passkeys.go)
-	Passkeys    []PasskeyInfo `json:"passkeys"`
-	PushKey     string        `json:"pushKey,omitempty"`
-	PushDevices int           `json:"pushDevices"`
+	Passkeys []PasskeyInfo `json:"passkeys"`
+	// ключи доступа для ИИ-ассистентов (mcp.go)
+	APITokens   []APITokenInfo `json:"apiTokens"`
+	PushKey     string         `json:"pushKey,omitempty"`
+	PushDevices int            `json:"pushDevices"`
 	// бекап, с которым данные сейчас совпадают; null — их меняли после сохранения
 	CurrentBackup *int64          `json:"currentBackup"`
 	Rates         map[string]Rate `json:"rates"`
@@ -324,6 +326,9 @@ func (s *Store) State(ctx context.Context, uid int64) (*State, error) {
 		return nil, err
 	}
 	if st.Passkeys, err = s.Passkeys(ctx, uid); err != nil {
+		return nil, err
+	}
+	if st.APITokens, err = s.APITokens(ctx, uid); err != nil {
 		return nil, err
 	}
 	if st.BudgetAlert, err = s.budgetAlert(ctx, uid); err != nil {

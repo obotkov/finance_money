@@ -84,6 +84,12 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/passkeys/{id}", a.withState(withIDBody(s.RenamePasskey)))
 	mux.HandleFunc("DELETE /api/passkeys/{id}", a.withState(withID(s.DeletePasskey)))
 
+	// MCP для ИИ-ассистентов и ключи доступа к нему (mcp.go)
+	mux.HandleFunc("POST /api/tokens", a.createAPIToken)
+	mux.HandleFunc("DELETE /api/tokens/{id}", a.withState(withID(s.DeleteAPIToken)))
+	mux.HandleFunc("POST /api/mcp", a.mcp)
+	mux.HandleFunc("POST /api/mcp/{token}", a.mcp)
+
 	mux.HandleFunc("GET /api/state", a.withState(func(*http.Request, int64) error { return nil }))
 
 	mux.HandleFunc("POST /api/accounts", a.withData(withBody(s.CreateAccount)))
@@ -518,7 +524,7 @@ func (a *API) middleware(next http.Handler) http.Handler {
 		start := time.Now()
 		defer func() {
 			if p := recover(); p != nil {
-				a.log.Error("panic", "method", r.Method, "path", r.URL.Path, "panic", p)
+				a.log.Error("panic", "method", r.Method, "path", logPath(r), "panic", p)
 				writeJSON(w, http.StatusInternalServerError, errorBody("Внутренняя ошибка сервера"))
 			}
 		}()
@@ -542,9 +548,17 @@ func (a *API) middleware(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 		if r.Method != http.MethodGet {
-			a.log.Info("request", "method", r.Method, "path", r.URL.Path, "took", time.Since(start).Round(time.Millisecond))
+			a.log.Info("request", "method", r.Method, "path", logPath(r), "took", time.Since(start).Round(time.Millisecond))
 		}
 	})
+}
+
+// logPath — путь для журнала: ключ доступа из адреса /api/mcp/<ключ> в него не попадает.
+func logPath(r *http.Request) string {
+	if strings.HasPrefix(r.URL.Path, "/api/mcp/") {
+		return "/api/mcp/…"
+	}
+	return r.URL.Path
 }
 
 func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
@@ -556,7 +570,7 @@ func (a *API) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &pe) && pe.Code == "23505": // unique_violation
 		writeJSON(w, http.StatusConflict, errorBody("Такое название уже есть"))
 	default:
-		a.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+		a.log.Error("request failed", "method", r.Method, "path", logPath(r), "err", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("Внутренняя ошибка сервера"))
 	}
 }
